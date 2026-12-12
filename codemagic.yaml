@@ -72,18 +72,29 @@ workflows:
           path = Path(sys.argv[1])
           build_no = sys.argv[2]
           text = path.read_text(encoding="utf-8")
-          ids = ["82875107D3ED4A8A84DF4050", "C943E508C6DC4DF2992A89B4"]
-          for config_id in ids:
-              pattern = re.compile(r"(" + re.escape(config_id) + r" = \{ isa = XCBuildConfiguration; buildSettings = \{)(.*?)(\}; name = (?:Debug|Release); \};)", re.S)
-              match = pattern.search(text)
-              if not match:
-                  raise SystemExit(f"Edition02 build configuration not found: {config_id}")
-              body, count = re.subn(r"CURRENT_PROJECT_VERSION = [0-9]+;", f"CURRENT_PROJECT_VERSION = {build_no};", match.group(2), count=1)
+          # Do not depend on Xcode-generated 24-character configuration UUIDs.
+          # Locate only XCBuildConfiguration objects whose PRODUCT_BUNDLE_IDENTIFIER
+          # exactly matches Grade 9A, then update their Debug/Release build numbers.
+          block_pattern = re.compile(
+              r"(?ms)^\s*([A-F0-9]{24}) = \{ isa = XCBuildConfiguration; buildSettings = \{.*?\}; name = (Debug|Release); \};"
+          )
+          matches = list(block_pattern.finditer(text))
+          target_matches = []
+          for match in matches:
+              block = match.group(0)
+              if re.search(r'PRODUCT_BUNDLE_IDENTIFIER = "' + re.escape("com.imo.englishsentence.grade9a") + r'";', block):
+                  target_matches.append(match)
+          if len(target_matches) != 2:
+              found = [(m.group(1), m.group(2)) for m in target_matches]
+              raise SystemExit(f"Expected exactly 2 Grade9A build configurations (Debug/Release), found {len(target_matches)}: {found}")
+          for match in reversed(target_matches):
+              block = match.group(0)
+              block, count = re.subn(r"CURRENT_PROJECT_VERSION = [0-9]+;", f"CURRENT_PROJECT_VERSION = {build_no};", block, count=1)
               if count != 1:
-                  raise SystemExit(f"Could not set build number in {config_id}")
-              text = text[:match.start(2)] + body + text[match.end(2):]
+                  raise SystemExit(f"Could not update Grade9A {match.group(2)} build number")
+              text = text[:match.start()] + block + text[match.end():]
           path.write_text(text, encoding="utf-8")
-          print(f"Edition02 CFBundleVersion set to {build_no}; Edition01–Edition06 settings otherwise untouched by this step")
+          print(f"Grade9A Debug/Release CFBundleVersion set to {build_no}; other editions untouched")
           PYBUILD
           printf '%s\n' "$BUILD_NO" > "$CM_BUILD_DIR/expected_asc_build_number.txt"
 
