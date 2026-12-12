@@ -130,7 +130,7 @@ workflows:
         auth: integration
         # The signed IPA is uploaded to App Store Connect.
         # This is an internal-testing-only export; do not submit it for external beta review.
-        submit_to_testflight: false
+        submit_to_testflight: true
         submit_to_app_store: false
 
     artifacts:
